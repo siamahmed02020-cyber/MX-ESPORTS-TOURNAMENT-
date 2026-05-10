@@ -1,0 +1,166 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // --- Primitives & Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() {
+      let isEmailAdmin = isSignedIn() && request.auth.token.email == 'siamahmed02020@gmail.com';
+      let hasAdminDoc = isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return isEmailAdmin || hasAdminDoc;
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isServerTimestamp(field) { return field == request.time; }
+
+    // --- Entity Validators ---
+    
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.uid == request.auth.uid &&
+             data.email is string &&
+             data.role in ['player', 'admin'] &&
+             (data.get('balance', 0) is number) &&
+             (data.get('gameId', '') is string) &&
+             (data.get('gameName', '') is string);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['userId', 'amount', 'type', 'status', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.amount is number &&
+             data.type in ['deposit', 'withdrawal', 'prize', 'match_fee'] &&
+             data.status in ['pending', 'completed', 'rejected'] &&
+             (data.get('accountNumber', '') is string) &&
+             (data.get('method', '') is string);
+    }
+
+    function isValidTournament(data) {
+      return data.keys().hasAll(['title', 'status', 'startDate']) &&
+             data.title is string && data.title.size() <= 200 &&
+             data.status in ['upcoming', 'open', 'ongoing', 'completed'] &&
+             data.startDate is timestamp;
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll(['tournamentId', 'teamName', 'captainUid', 'status']) &&
+             data.tournamentId is string &&
+             data.teamName is string && data.teamName.size() <= 100 &&
+             data.captainUid == request.auth.uid &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.members is list;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll(['status']) &&
+             data.status in ['scheduled', 'live', 'finished'] &&
+             (data.get('results', []) is list);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'message', 'type', 'isRead', 'createdAt']) &&
+             data.userId is string &&
+             data.title is string &&
+             data.type in ['match', 'registration', 'update', 'system'] &&
+             data.isRead is bool;
+    }
+
+    function isValidAppSetting(data) {
+      return (data.get('notice', '') is string) &&
+             (data.get('bkashNumber', '') is string) &&
+             (data.get('nagadNumber', '') is string) &&
+             (data.get('rocketNumber', '') is string) &&
+             (data.get('upayNumber', '') is string) &&
+             (data.get('whatsappNumber', '') is string) &&
+             (data.get('telegramUsername', '') is string) &&
+             (data.get('messengerUsername', '') is string);
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll(['captainUid', 'createdAt', 'status']) &&
+             data.captainUid == request.auth.uid &&
+             data.status in ['pending', 'approved', 'rejected'];
+    }
+
+    // --- Default Deny ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Collections ---
+
+    match /users/{userId} {
+      allow list: if isAdmin();
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if (isOwner(userId) && isValidUser(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'gameId', 'gameName'])) || isAdmin();
+    }
+
+    match /tournaments/{tournamentId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidTournament(incoming());
+      allow update: if (isAdmin() && isValidTournament(incoming())) || 
+                       (isVerified() && incoming().diff(existing()).affectedKeys().hasOnly(['registeredCount']));
+      allow delete: if isAdmin();
+
+      match /registrations/{regId} {
+        allow read: if isSignedIn();
+        allow create: if isVerified() && isValidRegistration(incoming());
+        allow update, delete: if isAdmin();
+      }
+
+      match /matches/{matchId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      match /notices/{noticeId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
+
+    match /transactions/{transactionId} {
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isVerified() && isValidTransaction(incoming());
+      allow update: if isAdmin();
+    }
+
+    match /submissions/{subId} {
+      allow list: if isAdmin() || (isSignedIn() && resource.data.captainUid == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && resource.data.captainUid == request.auth.uid);
+      allow create: if isVerified() && isValidSubmission(incoming());
+      allow update, delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /notifications/{notifId} {
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn(); // Allow system or other users to notify if needed, usually system via admin
+      allow update: if (isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin())) && 
+                       incoming().diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    match /admins/{userId} {
+      allow read: if isSignedIn();
+    }
+
+    // Collection Group rules
+    match /{path=**}/registrations/{regId} {
+      allow list: if isSignedIn();
+    }
+
+    match /{path=**}/matches/{matchId} {
+      allow list: if true;
+    }
+  }
+}

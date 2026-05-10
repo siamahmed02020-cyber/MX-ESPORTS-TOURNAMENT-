@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "App user (Player or Admin)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["player", "admin"] },
+        "gameId": { "type": "string", "description": "Free Fire In-Game ID" },
+        "gameName": { "type": "string", "description": "Free Fire In-Game Name" },
+        "balance": { "type": "number", "description": "User's current wallet balance" },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "totalMatches": { "type": "number" },
+            "totalWins": { "type": "number" },
+            "totalKills": { "type": "number" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Deposit or Withdrawal request",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["deposit", "withdrawal"] },
+        "status": { "type": "string", "enum": ["pending", "completed", "rejected"] },
+        "method": { "type": "string", "description": "e.g. Bkash, Nagad, etc." },
+        "accountNumber": { "type": "string" },
+        "transactionId": { "type": "string", "description": "Provided by user for deposits" },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "type", "status", "createdAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "eSports Tournament configuration",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "bannerUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["upcoming", "open", "ongoing", "completed"] },
+        "prizePool": { "type": "string" },
+        "firstPrize": { "type": "string" },
+        "secondPrize": { "type": "string" },
+        "thirdPrize": { "type": "string" },
+        "fourthPrize": { "type": "string" },
+        "fifthPrize": { "type": "string" },
+        "sixthPrize": { "type": "string" },
+        "streamUrl": { "type": "string", "description": "Live broadcast link (YouTube/Twitch)" },
+        "entryFee": { "type": "number", "description": "Entry fee deducted from wallet balance" },
+        "maxTeams": { "type": "number" },
+        "registeredCount": { "type": "number" },
+        "startDate": { "type": "string", "format": "date-time" },
+        "rules": { "type": "string" },
+        "highlightNotice": { "type": "string", "description": "Highlighted notice visible in tournament details" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "status", "startDate"]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Team registration for a tournament",
+      "type": "object",
+      "properties": {
+        "tournamentId": { "type": "string" },
+        "teamName": { "type": "string" },
+        "captainUid": { "type": "string" },
+        "members": { 
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of player IDs or game IDs"
+        },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "registeredAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tournamentId", "teamName", "captainUid", "status"]
+    },
+    "TournamentNotice": {
+      "title": "TournamentNotice",
+      "description": "Admin notice specifically for joined players of a tournament",
+      "type": "object",
+      "properties": {
+        "tournamentId": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tournamentId", "message", "createdAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Individual match within a tournament",
+      "type": "object",
+      "properties": {
+        "tournamentId": { "type": "string" },
+        "matchNumber": { "type": "number" },
+        "title": { "type": "string" },
+        "status": { "type": "string", "enum": ["scheduled", "live", "finished"] },
+        "startTime": { "type": "string", "format": "date-time" },
+        "map": { "type": "string" },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "teamName": { "type": "string" },
+              "rank": { "type": "number" },
+              "kills": { "type": "number" },
+              "totalPoints": { "type": "number" }
+            }
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tournamentId", "matchNumber", "status"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Global application settings (e.g. payment numbers)",
+      "type": "object",
+      "properties": {
+        "bkashNumber": { "type": "string" },
+        "nagadNumber": { "type": "string" },
+        "rocketNumber": { "type": "string" },
+        "upayNumber": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "telegramUsername": { "type": "string" },
+        "messengerUsername": { "type": "string" },
+        "notice": { "type": "string" }
+      }
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "User submitted tournament highlight or general submission",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "captainUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["captainUid", "createdAt", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "System or user notifications",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["match", "registration", "update", "system"] },
+        "isRead": { "type": "boolean" },
+        "link": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "isRead", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": "Tournament",
+      "description": "Tournament records"
+    },
+    "/tournaments/{tournamentId}/registrations/{registrationId}": {
+      "schema": "Registration",
+      "description": "Registrations for a specific tournament"
+    },
+    "/tournaments/{tournamentId}/matches/{matchId}": {
+      "schema": "Match",
+      "description": "Matches for a specific tournament"
+    },
+    "/tournaments/{tournamentId}/notices/{noticeId}": {
+      "schema": "TournamentNotice",
+      "description": "Notices for joined players of a tournament"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Financial transactions (Deposit/Withdrawal)"
+    },
+    "/submissions/{submissionId}": {
+      "schema": "Submission",
+      "description": "User submitted content"
+    },
+    "/settings/{id}": {
+      "schema": "AppSetting",
+      "description": "Global app configuration"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Notifications for users"
+    }
+  }
+}
